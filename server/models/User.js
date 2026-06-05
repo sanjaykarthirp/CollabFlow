@@ -36,6 +36,15 @@ const userSchema = new mongoose.Schema({
   verified: {
     type: Boolean,
     default: true // Automatically set to true for simplicity in prototype, can toggle via token
+  },
+  status: {
+    type: String,
+    enum: ['online', 'offline'],
+    default: 'offline'
+  },
+  lastSeen: {
+    type: Date,
+    default: Date.now
   }
 }, {
   timestamps: true

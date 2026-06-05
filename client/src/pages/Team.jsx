@@ -193,7 +193,8 @@ const Team = () => {
               <div className="divide-y divide-slate-850">
                 {currentWorkspace.members.map((m) => {
                   const stats = getMemberStats(m.user._id);
-                  const isOnline = onlineMembers[m.user._id];
+                  const presence = onlineMembers[m.user._id];
+                  const isOnline = presence && typeof presence === 'object' ? presence.online : !!presence;
                   
                   return (
                     <div key={m.user._id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -32,7 +32,7 @@ import {
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { currentWorkspace, projects, tasks } = useWorkspace();
+  const { currentWorkspace, projects, tasks, onlineMembers } = useWorkspace();
   const [metrics, setMetrics] = useState({
     totalProjects: 0,
     activeMembers: 0,
@@ -78,15 +78,8 @@ const Dashboard = () => {
 
   const fetchActivities = async () => {
     try {
-      // Fetch mock activity log or custom endpoint
-      const res = await api.get(`/health`); // We can fetch health or build a quick log route
-      // Let's create some realistic mock logs if API logs empty
-      setActivities([
-        { id: 1, user: 'Sarah Jenkins', action: 'moved task to Testing', target: 'Payment Gateway Integration', time: '10 mins ago' },
-        { id: 2, user: 'Alex Rivera', action: 'added comment to', target: 'Database Replication Protocol', time: '1 hour ago' },
-        { id: 3, user: 'Marcus Vance', action: 'created project', target: 'Website Localization v2', time: '4 hours ago' },
-        { id: 4, user: 'Julia Rostova', action: 'completed task', target: 'Security Audit & IAM Roles', time: 'Yesterday' }
-      ]);
+      const res = await api.get(`/workspaces/${currentWorkspace._id}/activities`);
+      setActivities(res.data);
     } catch (err) {
       console.error(err);
     }
@@ -317,33 +310,38 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Lower layout block: Recent Activities Timeline & Project Progress */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Lower layout block: Recent Activities Timeline, Project Progress, Active Users Presence */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Recent activity timeline */}
-            <div className="glass-panel p-5 rounded-xl">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Recent Activity Feed</h3>
-              <div className="space-y-4">
+            <div className="glass-panel p-5 rounded-xl flex flex-col h-[400px]">
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 shrink-0">Recent Activity Feed</h3>
+              <div className="space-y-4 overflow-y-auto pr-1 flex-1">
                 {activities.map((act) => (
-                  <div key={act.id} className="flex gap-3 text-xs leading-relaxed">
-                    <div className="w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center font-bold text-[10px] text-indigo-400 uppercase shrink-0">
-                      {act.user.charAt(0)}
+                  <div key={act._id} className="flex gap-3 text-xs leading-relaxed border-b border-slate-900/50 pb-2.5 last:border-0">
+                    <div className="w-7 h-7 rounded-full bg-indigo-650/15 border border-indigo-500/20 flex items-center justify-center font-bold text-[10px] text-indigo-400 uppercase shrink-0">
+                      {act.user?.name ? act.user.name.substring(0, 2) : 'CF'}
                     </div>
                     <div>
-                      <p className="text-slate-300">
-                        <span className="font-semibold text-white">{act.user}</span> {act.action}{' '}
+                      <p className="text-slate-350">
+                        <span className="font-semibold text-white">{act.user?.name || 'System'}</span> {act.action}{' '}
                         <span className="font-semibold text-slate-200">"{act.target}"</span>
                       </p>
-                      <span className="text-[10px] text-slate-500 mt-0.5 block">{act.time}</span>
+                      <span className="text-[9px] text-slate-500 mt-0.5 block">
+                        {new Date(act.createdAt).toLocaleString()}
+                      </span>
                     </div>
                   </div>
                 ))}
+                {activities.length === 0 && (
+                  <div className="text-center text-xs text-slate-500 py-6">No recent workspace activities.</div>
+                )}
               </div>
             </div>
 
             {/* Target Projects List progress */}
-            <div className="glass-panel p-5 rounded-xl">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Project Statuses Overview</h3>
-              <div className="space-y-4">
+            <div className="glass-panel p-5 rounded-xl flex flex-col h-[400px]">
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 shrink-0">Project Statuses Overview</h3>
+              <div className="space-y-4 overflow-y-auto pr-1 flex-1">
                 {projects.length === 0 ? (
                   <div className="text-center text-xs text-slate-500 py-6">No projects initialized. Create one in Kanban view.</div>
                 ) : (
@@ -359,7 +357,7 @@ const Dashboard = () => {
                         className="flex flex-col gap-2 cursor-pointer hover:bg-slate-900/40 p-2 rounded-lg transition-all border border-transparent hover:border-slate-850"
                       >
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-white truncate max-w-[195px]">{proj.name}</span>
+                          <span className="font-semibold text-white truncate max-w-[150px]">{proj.name}</span>
                           <span className="text-[10px] text-slate-400 font-bold">{progressPercent}% ({completed}/{projTasks.length} tasks)</span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-900 border border-slate-850 rounded-full overflow-hidden">
@@ -372,6 +370,48 @@ const Dashboard = () => {
                     );
                   })
                 )}
+              </div>
+            </div>
+
+            {/* Active Users & Collaborator Presence */}
+            <div className="glass-panel p-5 rounded-xl flex flex-col h-[400px]">
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 shrink-0">Workspace Presence</h3>
+              <div className="space-y-4 overflow-y-auto pr-1 flex-1">
+                {currentWorkspace.members.map((member) => {
+                  const mId = member.user._id;
+                  const presence = onlineMembers[mId];
+                  const isOnline = presence?.online;
+                  
+                  // Format last seen output
+                  let presenceText = 'Offline';
+                  if (isOnline) {
+                    presenceText = 'Active Now';
+                  } else if (presence?.lastSeen) {
+                    presenceText = `Last seen: ${new Date(presence.lastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+                  } else if (member.user.lastSeen) {
+                    presenceText = `Last seen: ${new Date(member.user.lastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+                  }
+
+                  return (
+                    <div key={mId} className="flex items-center justify-between text-xs p-2.5 bg-slate-950/20 border border-slate-900 rounded-lg">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="relative shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-slate-850 border border-slate-800 flex items-center justify-center font-bold text-[10px] text-brand-400 uppercase">
+                            {member.user.name.substring(0, 2)}
+                          </div>
+                          <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-slate-950 ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-500'}`} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-200 truncate">{member.user.name}</p>
+                          <span className="text-[10px] text-slate-500 font-medium block truncate">{member.role}</span>
+                        </div>
+                      </div>
+                      <span className={`text-[10px] font-medium shrink-0 ${isOnline ? 'text-emerald-400' : 'text-slate-500'}`}>
+                        {presenceText}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

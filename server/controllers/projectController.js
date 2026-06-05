@@ -1,5 +1,6 @@
 const Project = require('../models/Project');
 const Workspace = require('../models/Workspace');
+const { logActivity } = require('../utils/activityLogger');
 
 // @desc    Create a project
 // @route   POST /api/projects
@@ -34,6 +35,8 @@ const createProject = async (req, res, next) => {
       workspace: workspaceId,
       manager: managerId
     });
+
+    await logActivity(req.user._id, 'created project', project.name, 'Project', workspaceId);
 
     const populatedProject = await Project.findById(project._id)
       .populate('manager', 'name email avatar')
@@ -151,6 +154,8 @@ const updateProject = async (req, res, next) => {
     }
 
     const updatedProject = await project.save();
+    await logActivity(req.user._id, 'updated project', project.name, 'Project', project.workspace);
+
     const populatedProject = await Project.findById(updatedProject._id)
       .populate('manager', 'name email avatar')
       .populate('workspace', 'name');
@@ -190,6 +195,7 @@ const deleteProject = async (req, res, next) => {
     }
 
     await project.deleteOne();
+    await logActivity(req.user._id, 'deleted project', project.name, 'Project', project.workspace);
 
     res.json({ message: 'Project deleted successfully' });
   } catch (error) {

@@ -2,6 +2,7 @@ const Task = require('../models/Task');
 const Project = require('../models/Project');
 const Workspace = require('../models/Workspace');
 const User = require('../models/User');
+const { logActivity } = require('../utils/activityLogger');
 
 // @desc    Create a task
 // @route   POST /api/tasks
@@ -59,6 +60,7 @@ const createTask = async (req, res, next) => {
     }
 
     const task = await Task.create(taskData);
+    await logActivity(req.user._id, 'created task', task.title, 'Task', workspaceId);
 
     const populatedTask = await Task.findById(task._id)
       .populate('assignee', 'name email avatar')
@@ -206,6 +208,8 @@ const updateTask = async (req, res, next) => {
       throw new Error('Task not found');
     }
 
+    const originalStatus = task.status;
+
     // Verify workspace membership
     const workspace = await Workspace.findOne({
       _id: task.workspace,
@@ -307,6 +311,14 @@ const updateTask = async (req, res, next) => {
 
     const updatedTask = await task.save();
 
+    let actionMessage = 'updated task';
+    if (req.body.status && req.body.status !== originalStatus) {
+      actionMessage = `moved task to ${req.body.status}`;
+    } else if (req.body.assigneeId !== undefined) {
+      actionMessage = req.body.assigneeId ? 'assigned task' : 'unassigned task';
+    }
+    await logActivity(req.user._id, actionMessage, task.title, 'Task', task.workspace);
+
     const populatedTask = await Task.findById(updatedTask._id)
       .populate('assignee', 'name email avatar')
       .populate('creator', 'name email avatar')
@@ -351,6 +363,7 @@ const deleteTask = async (req, res, next) => {
     });
 
     await task.save();
+    await logActivity(req.user._id, 'deleted task', task.title, 'Task', task.workspace);
 
     res.json({ message: 'Task soft-deleted successfully' });
   } catch (error) {
@@ -389,6 +402,7 @@ const restoreTask = async (req, res, next) => {
     });
 
     await task.save();
+    await logActivity(req.user._id, 'restored task', task.title, 'Task', task.workspace);
 
     const populatedTask = await Task.findById(task._id)
       .populate('assignee', 'name email avatar')
@@ -446,6 +460,7 @@ const addComment = async (req, res, next) => {
     });
 
     await task.save();
+    await logActivity(req.user._id, 'added comment to', task.title, 'Comment', task.workspace);
 
     const updatedTask = await Task.findById(task._id)
       .populate('comments.user', 'name email avatar');
@@ -529,6 +544,7 @@ const deleteComment = async (req, res, next) => {
     });
 
     await task.save();
+    await logActivity(req.user._id, 'deleted comment from', task.title, 'Comment', task.workspace);
 
     res.json({ message: 'Comment deleted successfully' });
   } catch (error) {

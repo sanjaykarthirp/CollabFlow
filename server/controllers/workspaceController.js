@@ -2,6 +2,7 @@ const Workspace = require('../models/Workspace');
 const User = require('../models/User');
 const Project = require('../models/Project');
 const Task = require('../models/Task');
+const { logActivity } = require('../utils/activityLogger');
 
 // @desc    Create a new workspace
 // @route   POST /api/workspaces
@@ -294,6 +295,36 @@ const getWorkspaceMetrics = async (req, res, next) => {
   }
 };
 
+// @desc    Get workspace activity logs
+// @route   GET /api/workspaces/:id/activities
+// @access  Private
+const getWorkspaceActivities = async (req, res, next) => {
+  try {
+    const workspaceId = req.params.id;
+    
+    // Verify membership
+    const workspace = await Workspace.findOne({
+      _id: workspaceId,
+      'members.user': req.user._id
+    });
+
+    if (!workspace) {
+      res.status(404);
+      throw new Error('Workspace not found or unauthorized');
+    }
+
+    const ActivityLog = require('../models/ActivityLog');
+    const activities = await ActivityLog.find({ workspace: workspaceId })
+      .populate('user', 'name email avatar')
+      .sort({ createdAt: -1 })
+      .limit(30);
+
+    res.json(activities);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createWorkspace,
   getWorkspaces,
@@ -302,5 +333,6 @@ module.exports = {
   deleteWorkspace,
   inviteMember,
   removeMember,
-  getWorkspaceMetrics
+  getWorkspaceMetrics,
+  getWorkspaceActivities
 };

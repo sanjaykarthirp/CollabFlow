@@ -8,7 +8,8 @@ const {
   deleteWorkspace,
   inviteMember,
   removeMember,
-  getWorkspaceMetrics
+  getWorkspaceMetrics,
+  getWorkspaceActivities
 } = require('../controllers/workspaceController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -29,5 +30,8 @@ router.route('/:id/members/:userId')
 
 router.route('/:id/metrics')
   .get(protect, getWorkspaceMetrics);
+
+router.route('/:id/activities')
+  .get(protect, getWorkspaceActivities);
 
 module.exports = router;

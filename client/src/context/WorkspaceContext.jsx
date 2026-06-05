@@ -51,6 +51,19 @@ export const WorkspaceProvider = ({ children }) => {
       }
     });
 
+    // Sync project events
+    socket.on('project:sync', (data) => {
+      const { action, project, projectId } = data;
+      if (action === 'create') {
+        setProjects((prev) => [...prev, project]);
+      } else if (action === 'update') {
+        setProjects((prev) => prev.map((p) => (p._id === project._id ? project : p)));
+      } else if (action === 'delete') {
+        setProjects((prev) => prev.filter((p) => p._id !== projectId));
+        setTasks((prev) => prev.filter((t) => t.project !== projectId));
+      }
+    });
+
     // Sync notification events
     socket.on('notification:sync', (notif) => {
       setNotifications((prev) => [notif, ...prev]);
@@ -58,15 +71,19 @@ export const WorkspaceProvider = ({ children }) => {
 
     // Sync online statuses of team members
     socket.on('user:status-changed', (data) => {
-      const { userId, status } = data;
+      const { userId, status, lastSeen } = data;
       setOnlineMembers((prev) => ({
         ...prev,
-        [userId]: status === 'online',
+        [userId]: {
+          online: status === 'online',
+          lastSeen
+        },
       }));
     });
 
     return () => {
       socket.off('task:sync');
+      socket.off('project:sync');
       socket.off('notification:sync');
       socket.off('user:status-changed');
     };
@@ -102,7 +119,10 @@ export const WorkspaceProvider = ({ children }) => {
       // Set initial online members status from populated list
       const initialOnline = {};
       workspace.members.forEach((m) => {
-        initialOnline[m.user._id] = m.user.status === 'online';
+        initialOnline[m.user._id] = {
+          online: m.user.status === 'online',
+          lastSeen: m.user.lastSeen
+        };
       });
       setOnlineMembers(initialOnline);
     } catch (err) {
@@ -155,6 +175,14 @@ export const WorkspaceProvider = ({ children }) => {
         workspaceId: currentWorkspace._id,
       });
       setProjects((prev) => [...prev, res.data]);
+
+      if (socket) {
+        socket.emit('project:change', {
+          workspaceId: currentWorkspace._id,
+          action: 'create',
+          project: res.data
+        });
+      }
       return res.data;
     } catch (err) {
       throw new Error(err.response?.data?.message || 'Failed to create project');
@@ -165,6 +193,14 @@ export const WorkspaceProvider = ({ children }) => {
     try {
       const res = await api.put(`/projects/${projectId}`, projectData);
       setProjects((prev) => prev.map((p) => (p._id === projectId ? res.data : p)));
+
+      if (socket) {
+        socket.emit('project:change', {
+          workspaceId: currentWorkspace._id,
+          action: 'update',
+          project: res.data
+        });
+      }
       return res.data;
     } catch (err) {
       throw new Error(err.response?.data?.message || 'Failed to update project');
@@ -176,6 +212,14 @@ export const WorkspaceProvider = ({ children }) => {
       await api.delete(`/projects/${projectId}`);
       setProjects((prev) => prev.filter((p) => p._id !== projectId));
       setTasks((prev) => prev.filter((t) => t.project !== projectId));
+
+      if (socket) {
+        socket.emit('project:change', {
+          workspaceId: currentWorkspace._id,
+          action: 'delete',
+          projectId
+        });
+      }
     } catch (err) {
       throw new Error(err.response?.data?.message || 'Failed to delete project');
     }

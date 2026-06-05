@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
-import { ShieldAlert, Users, FolderKanban, Trello, Layers, Trash2, Key } from 'lucide-react';
+import { ShieldAlert, Users, FolderKanban, Trello, Layers, Trash2, Key, Activity } from 'lucide-react';
 
 const Admin = () => {
   const { user: currentUser } = useAuth();

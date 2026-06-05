@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
 import api from '../utils/api';
 import { 
   Trello, 
@@ -21,7 +23,9 @@ import {
 } from 'lucide-react';
 
 const Board = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
+  const socket = useSocket();
   const { 
     currentWorkspace, 
     projects, 
@@ -38,6 +42,7 @@ const Board = () => {
   const [search, setSearch] = useState('');
   const [selectedProjectFilter, setSelectedProjectFilter] = useState('');
   const [selectedPriorityFilter, setSelectedPriorityFilter] = useState('');
+  const [selectedAssigneeFilter, setSelectedAssigneeFilter] = useState('');
 
   // Modals state
   const [showProjectModal, setShowProjectModal] = useState(false);
@@ -162,6 +167,24 @@ const Board = () => {
     }
   };
 
+  // Sync task comments in real time
+  useEffect(() => {
+    if (!socket || !activeTask) return;
+
+    socket.on('comment:sync', (data) => {
+      if (data.taskId === activeTask._id) {
+        setTaskComments((prev) => {
+          if (prev.some((c) => c._id === data.comment._id)) return prev;
+          return [...prev, data.comment];
+        });
+      }
+    });
+
+    return () => {
+      socket.off('comment:sync');
+    };
+  }, [socket, activeTask]);
+
   // Post comment
   const handlePostComment = async (e) => {
     e.preventDefault();
@@ -170,6 +193,14 @@ const Board = () => {
       const res = await api.post(`/tasks/${activeTask._id}/comments`, { content: commentContent });
       setTaskComments((prev) => [...prev, res.data]);
       setCommentContent('');
+
+      if (socket && currentWorkspace) {
+        socket.emit('comment:new', {
+          workspaceId: currentWorkspace._id,
+          taskId: activeTask._id,
+          comment: res.data
+        });
+      }
     } catch (err) {
       alert(err.message);
     }
@@ -250,8 +281,16 @@ const Board = () => {
                           (t.description || '').toLowerCase().includes(search.toLowerCase());
     const matchesProject = selectedProjectFilter ? t.project?._id === selectedProjectFilter : true;
     const matchesPriority = selectedPriorityFilter ? t.priority === selectedPriorityFilter : true;
-    return matchesSearch && matchesProject && matchesPriority;
+    const matchesAssignee = selectedAssigneeFilter ? t.assignee?._id === selectedAssigneeFilter : true;
+    return matchesSearch && matchesProject && matchesPriority && matchesAssignee;
   });
+
+  // Calculate Metrics from filtered tasks
+  const totalTasksCount = filteredTasks.length;
+  const completedTasksCount = filteredTasks.filter(t => t.status === 'Completed').length;
+  const todayDate = new Date();
+  const overdueTasksCount = filteredTasks.filter(t => t.status !== 'Completed' && t.dueDate && new Date(t.dueDate) < todayDate).length;
+  const criticalTasksCount = filteredTasks.filter(t => t.priority === 'Critical').length;
 
   return (
     <DashboardLayout title="Project Kanban Board">
@@ -260,9 +299,41 @@ const Board = () => {
           <p className="text-slate-400 text-sm">Please select a workspace to view project boards</p>
         </div>
       ) : (
-        <div className="flex flex-col h-[calc(100vh-8rem)]">
+        <div className="flex flex-col h-[calc(100vh-8rem)] space-y-4">
+          {/* Quick Metrics Bar */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0">
+            <div className="bg-slate-900/60 border border-slate-850 p-3 rounded-xl flex justify-between items-center">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-500">Total Tasks</span>
+                <p className="text-sm font-bold text-white mt-0.5">{totalTasksCount}</p>
+              </div>
+              <span className="w-1.5 h-6 rounded bg-indigo-500" />
+            </div>
+            <div className="bg-slate-900/60 border border-slate-850 p-3 rounded-xl flex justify-between items-center">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-emerald-500">Completed</span>
+                <p className="text-sm font-bold text-emerald-400 mt-0.5">{completedTasksCount}</p>
+              </div>
+              <span className="w-1.5 h-6 rounded bg-emerald-500" />
+            </div>
+            <div className="bg-slate-900/60 border border-slate-850 p-3 rounded-xl flex justify-between items-center">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-red-500">Overdue</span>
+                <p className={`text-sm font-bold mt-0.5 ${overdueTasksCount > 0 ? 'text-red-400' : 'text-slate-400'}`}>{overdueTasksCount}</p>
+              </div>
+              <span className={`w-1.5 h-6 rounded ${overdueTasksCount > 0 ? 'bg-red-500 animate-pulse' : 'bg-slate-800'}`} />
+            </div>
+            <div className="bg-slate-900/60 border border-slate-850 p-3 rounded-xl flex justify-between items-center">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-rose-500">Critical</span>
+                <p className={`text-sm font-bold mt-0.5 ${criticalTasksCount > 0 ? 'text-rose-400' : 'text-slate-400'}`}>{criticalTasksCount}</p>
+              </div>
+              <span className={`w-1.5 h-6 rounded ${criticalTasksCount > 0 ? 'bg-rose-500' : 'bg-slate-800'}`} />
+            </div>
+          </div>
+
           {/* Action and filter headers */}
-          <div className="flex flex-col lg:flex-row justify-between gap-4 mb-6 shrink-0">
+          <div className="flex flex-col lg:flex-row justify-between gap-4 shrink-0">
             {/* Filter controls */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative">
@@ -295,9 +366,21 @@ const Board = () => {
                 className="px-2.5 py-1.5 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg text-xs focus:outline-none cursor-pointer"
               >
                 <option value="">All Priorities</option>
+                <option value="Critical">Critical</option>
                 <option value="High">High</option>
                 <option value="Medium">Medium</option>
                 <option value="Low">Low</option>
+              </select>
+
+              <select
+                value={selectedAssigneeFilter}
+                onChange={(e) => setSelectedAssigneeFilter(e.target.value)}
+                className="px-2.5 py-1.5 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg text-xs focus:outline-none cursor-pointer"
+              >
+                <option value="">All Assignees</option>
+                {currentWorkspace.members.map((m) => (
+                  <option key={m.user._id} value={m.user._id}>{m.user.name}</option>
+                ))}
               </select>
             </div>
 
@@ -358,9 +441,10 @@ const Board = () => {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                            task.priority === 'High' ? 'bg-red-500/15 text-red-400' :
-                            task.priority === 'Medium' ? 'bg-yellow-500/15 text-yellow-500' :
-                            'bg-blue-500/15 text-blue-400'
+                            task.priority === 'Critical' ? 'bg-red-500/15 text-red-400 border border-red-500/20' :
+                            task.priority === 'High' ? 'bg-orange-500/15 text-orange-400 border border-orange-500/20' :
+                            task.priority === 'Medium' ? 'bg-yellow-500/15 text-yellow-500 border border-yellow-500/20' :
+                            'bg-blue-500/15 text-blue-400 border border-slate-800'
                           }`}>
                             {task.priority} Priority
                           </span>
@@ -543,6 +627,7 @@ const Board = () => {
                         onChange={(e) => setTaskPriority(e.target.value)}
                         className="w-full px-3 py-2 bg-slate-950 border border-slate-800 text-slate-300 rounded-lg text-xs focus:outline-none"
                       >
+                        <option value="Critical">Critical</option>
                         <option value="High">High</option>
                         <option value="Medium">Medium</option>
                         <option value="Low">Low</option>
@@ -744,6 +829,7 @@ const Board = () => {
                       }}
                       className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-800 text-slate-200 rounded-lg text-xs focus:outline-none cursor-pointer"
                     >
+                      <option value="Critical">Critical</option>
                       <option value="High">High</option>
                       <option value="Medium">Medium</option>
                       <option value="Low">Low</option>
@@ -839,6 +925,16 @@ const Board = () => {
                     >
                       <Trash2 size={12} />
                       Delete Task
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveTask(null);
+                        navigate(`/tasks/${activeTask._id}`);
+                      }}
+                      className="w-full py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <ExternalLink size={12} />
+                      Open Full Page Details
                     </button>
                     <button
                       onClick={() => setActiveTask(null)}

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
 import api from '../utils/api';
 import { 
   ArrowLeft, 
@@ -23,6 +24,7 @@ const TaskDetail = () => {
   const { taskId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const socket = useSocket();
   const { currentWorkspace, projects, updateTask, deleteTask } = useWorkspace();
 
   const [task, setTask] = useState(null);
@@ -46,6 +48,33 @@ const TaskDetail = () => {
   useEffect(() => {
     fetchTaskDetails();
   }, [taskId]);
+
+  // Synchronize comment updates and task changes in real time
+  useEffect(() => {
+    if (!socket || !taskId) return;
+
+    socket.on('comment:sync', (data) => {
+      if (data.taskId === taskId) {
+        fetchTaskDetails();
+      }
+    });
+
+    socket.on('task:sync', (data) => {
+      if (data.taskId === taskId || (data.task && data.task._id === taskId)) {
+        if (data.action === 'delete') {
+          alert('This task was deleted by another collaborator.');
+          navigate('/tasks');
+        } else {
+          fetchTaskDetails();
+        }
+      }
+    });
+
+    return () => {
+      socket.off('comment:sync');
+      socket.off('task:sync');
+    };
+  }, [socket, taskId]);
 
   const fetchTaskDetails = async () => {
     setLoading(true);
@@ -77,9 +106,16 @@ const TaskDetail = () => {
     try {
       const res = await api.post(`/tasks/${taskId}/comments`, { comment: newComment.trim() });
       
-      // Update local task comments and activityLogs by reloading task
       setNewComment('');
       await fetchTaskDetails();
+
+      if (socket && currentWorkspace) {
+        socket.emit('comment:new', {
+          workspaceId: currentWorkspace._id,
+          taskId: taskId,
+          comment: res.data
+        });
+      }
     } catch (err) {
       console.error(err);
       alert('Failed to post comment');

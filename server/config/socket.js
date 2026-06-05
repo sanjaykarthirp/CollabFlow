@@ -51,6 +51,13 @@ const initSocket = (server) => {
       }
     });
 
+    // Listen for project changes
+    socket.on('project:change', (data) => {
+      if (data.workspaceId) {
+        socket.to(`workspace:${data.workspaceId}`).emit('project:sync', data);
+      }
+    });
+
     // Listen for comments
     socket.on('comment:new', (data) => {
       if (data.workspaceId) {
@@ -73,9 +80,10 @@ const initSocket = (server) => {
         if (socketId === socket.id) {
           onlineUsers.delete(userId);
           
-          User.findByIdAndUpdate(userId, { status: 'offline' })
+          const lastSeen = new Date();
+          User.findByIdAndUpdate(userId, { status: 'offline', lastSeen })
             .then(() => {
-              io.emit('user:status-changed', { userId, status: 'offline' });
+              io.emit('user:status-changed', { userId, status: 'offline', lastSeen });
               console.log(`User offline: ${userId}`);
             })
             .catch(err => console.error(err));
