@@ -49,7 +49,7 @@ CollabFlow is an enterprise-grade team collaboration and project management plat
 
 1. Clone or navigate to the repository:
    ```bash
-   cd DevTrack
+   cd CollabFlow
    ```
 
 2. Install all dependencies for root, client, and server workspaces:
