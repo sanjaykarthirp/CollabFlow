@@ -45,9 +45,30 @@ const TaskDetail = () => {
   const [editDueDate, setEditDueDate] = useState('');
   const [editLoading, setEditLoading] = useState(false);
 
+  const fetchTaskDetails = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.get(`/tasks/${taskId}`);
+      setTask(res.data);
+      setEditTitle(res.data.title);
+      setEditDesc(res.data.description || '');
+      setEditStatus(res.data.status);
+      setEditPriority(res.data.priority);
+      setEditAssignee(res.data.assignee?._id || '');
+      setEditDueDate(res.data.dueDate ? res.data.dueDate.substring(0, 10) : '');
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.message || 'Failed to load task details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Placed after fetchTaskDetails to avoid accessing const before declaration
   useEffect(() => {
     fetchTaskDetails();
-  }, [taskId]);
+  }, [taskId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Synchronize comment updates and task changes in real time
   useEffect(() => {
@@ -74,29 +95,7 @@ const TaskDetail = () => {
       socket.off('comment:sync');
       socket.off('task:sync');
     };
-  }, [socket, taskId]);
-
-  const fetchTaskDetails = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await api.get(`/tasks/${taskId}`);
-      setTask(res.data);
-      
-      // Initialize edit fields
-      setEditTitle(res.data.title);
-      setEditDesc(res.data.description || '');
-      setEditStatus(res.data.status);
-      setEditPriority(res.data.priority);
-      setEditAssignee(res.data.assignee?._id || '');
-      setEditDueDate(res.data.dueDate ? res.data.dueDate.substring(0, 10) : '');
-    } catch (err) {
-      console.error(err);
-      setError(err.response?.data?.message || 'Failed to load task details');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [socket, taskId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handlePostComment = async (e) => {
     e.preventDefault();

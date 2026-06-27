@@ -17,21 +17,6 @@ export const WorkspaceProvider = ({ children }) => {
   const [onlineMembers, setOnlineMembers] = useState({});
   const [loading, setLoading] = useState(false);
 
-  // Fetch workspaces on load or auth change
-  useEffect(() => {
-    if (user) {
-      fetchWorkspaces();
-      fetchNotifications();
-    } else {
-      setWorkspaces([]);
-      setCurrentWorkspace(null);
-      setProjects([]);
-      setTasks([]);
-      setNotifications([]);
-      setOnlineMembers({});
-    }
-  }, [user]);
-
   // Set up socket listeners for real-time syncing
   useEffect(() => {
     if (!socket || !currentWorkspace) return;
@@ -89,23 +74,10 @@ export const WorkspaceProvider = ({ children }) => {
     };
   }, [socket, currentWorkspace]);
 
-  const fetchWorkspaces = async () => {
-    try {
-      const res = await api.get('/workspaces');
-      setWorkspaces(res.data);
-      if (res.data.length > 0 && !currentWorkspace) {
-        // Default to first workspace
-        selectWorkspace(res.data[0]);
-      }
-    } catch (err) {
-      console.error('Error fetching workspaces', err);
-    }
-  };
-
   const selectWorkspace = async (workspace) => {
     setCurrentWorkspace(workspace);
     if (!workspace) return;
-    
+
     setLoading(true);
     try {
       // Fetch projects and tasks
@@ -132,6 +104,43 @@ export const WorkspaceProvider = ({ children }) => {
     }
   };
 
+  const fetchWorkspaces = async () => {
+    try {
+      const res = await api.get('/workspaces');
+      setWorkspaces(res.data);
+      if (res.data.length > 0 && !currentWorkspace) {
+        // Default to first workspace
+        selectWorkspace(res.data[0]);
+      }
+    } catch (err) {
+      console.error('Error fetching workspaces', err);
+    }
+  };
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await api.get('/notifications');
+      setNotifications(res.data);
+    } catch (err) {
+      console.error('Error fetching notifications', err);
+    }
+  };
+
+  // Placed after all function declarations to avoid accessing const before declaration
+  useEffect(() => {
+    if (user) {
+      fetchWorkspaces();
+      fetchNotifications();
+    } else {
+      setWorkspaces([]);
+      setCurrentWorkspace(null);
+      setProjects([]);
+      setTasks([]);
+      setNotifications([]);
+      setOnlineMembers({});
+    }
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const createWorkspace = async (name, description) => {
     try {
       const res = await api.post('/workspaces', { name, description });
@@ -139,7 +148,7 @@ export const WorkspaceProvider = ({ children }) => {
       selectWorkspace(res.data);
       return res.data;
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to create workspace');
+      throw new Error(err.response?.data?.message || 'Failed to create workspace', { cause: err });
     }
   };
 
@@ -151,7 +160,7 @@ export const WorkspaceProvider = ({ children }) => {
       setWorkspaces((prev) => prev.map((w) => (w._id === res.data._id ? res.data : w)));
       return res.data;
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to invite member');
+      throw new Error(err.response?.data?.message || 'Failed to invite member', { cause: err });
     }
   };
 
@@ -163,7 +172,7 @@ export const WorkspaceProvider = ({ children }) => {
       setWorkspaces((prev) => prev.map((w) => (w._id === res.data._id ? res.data : w)));
       return res.data;
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to remove member');
+      throw new Error(err.response?.data?.message || 'Failed to remove member', { cause: err });
     }
   };
 
@@ -185,7 +194,7 @@ export const WorkspaceProvider = ({ children }) => {
       }
       return res.data;
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to create project');
+      throw new Error(err.response?.data?.message || 'Failed to create project', { cause: err });
     }
   };
 
@@ -203,7 +212,7 @@ export const WorkspaceProvider = ({ children }) => {
       }
       return res.data;
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to update project');
+      throw new Error(err.response?.data?.message || 'Failed to update project', { cause: err });
     }
   };
 
@@ -221,7 +230,7 @@ export const WorkspaceProvider = ({ children }) => {
         });
       }
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to delete project');
+      throw new Error(err.response?.data?.message || 'Failed to delete project', { cause: err });
     }
   };
 
@@ -244,7 +253,7 @@ export const WorkspaceProvider = ({ children }) => {
       }
       return res.data;
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to create task');
+      throw new Error(err.response?.data?.message || 'Failed to create task', { cause: err });
     }
   };
 
@@ -263,7 +272,7 @@ export const WorkspaceProvider = ({ children }) => {
       }
       return res.data;
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to update task');
+      throw new Error(err.response?.data?.message || 'Failed to update task', { cause: err });
     }
   };
 
@@ -281,18 +290,10 @@ export const WorkspaceProvider = ({ children }) => {
         });
       }
     } catch (err) {
-      throw new Error(err.response?.data?.message || 'Failed to delete task');
+      throw new Error(err.response?.data?.message || 'Failed to delete task', { cause: err });
     }
   };
 
-  const fetchNotifications = async () => {
-    try {
-      const res = await api.get('/notifications');
-      setNotifications(res.data);
-    } catch (err) {
-      console.error('Error fetching notifications', err);
-    }
-  };
 
   const markNotificationRead = async (notifId) => {
     try {

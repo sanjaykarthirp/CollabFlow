@@ -32,12 +32,6 @@ const TaskList = () => {
   const [sortBy, setSortBy] = useState('createdAt:desc');
   const [limit] = useState(10);
 
-  useEffect(() => {
-    if (currentWorkspace) {
-      fetchTasks();
-    }
-  }, [currentWorkspace, page, status, priority, assigneeId, sortBy]);
-
   const fetchTasks = async () => {
     if (!currentWorkspace) return;
     setLoading(true);
@@ -66,6 +60,13 @@ const TaskList = () => {
       setLoading(false);
     }
   };
+
+  // Placed after fetchTasks declaration to avoid accessing const before it is declared
+  useEffect(() => {
+    if (currentWorkspace) {
+      fetchTasks();
+    }
+  }, [currentWorkspace, page, status, priority, assigneeId, sortBy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

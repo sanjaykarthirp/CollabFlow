@@ -48,25 +48,12 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       const msg = err.response?.data?.message || 'Login failed';
       setError(msg);
-      throw new Error(msg);
+      throw new Error(msg, { cause: err });
     } finally {
       setLoading(false);
     }
   };
 
-  const register = async (name, email, password, role) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.post('/api/auth/register', { name, email, password, role });
-      // Note: we direct-hit API, sometimes proxy resolves. In case backend base prefix:
-      // Our api axios config already has baseURL = .../api. So `/auth/register` is correct. Let's make it '/auth/register'
-    } catch (err) {
-      // Handled in actual implementation below:
-    }
-  };
-
-  // Re-write register robustly:
   const registerUser = async (name, email, password, role) => {
     setLoading(true);
     setError(null);
@@ -84,7 +71,7 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       const msg = err.response?.data?.message || 'Registration failed';
       setError(msg);
-      throw new Error(msg);
+      throw new Error(msg, { cause: err });
     } finally {
       setLoading(false);
     }
@@ -112,7 +99,7 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to update profile';
       setError(msg);
-      throw new Error(msg);
+      throw new Error(msg, { cause: err });
     } finally {
       setLoading(false);
     }

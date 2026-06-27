@@ -18,12 +18,6 @@ const Admin = () => {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
-    if (currentUser?.role === 'Super Admin') {
-      fetchAdminData();
-    }
-  }, [currentUser]);
-
   const fetchAdminData = async () => {
     setLoading(true);
     setErr('');
@@ -40,6 +34,13 @@ const Admin = () => {
       setLoading(false);
     }
   };
+
+  // useEffect placed after fetchAdminData declaration to avoid accessing const before it is declared
+  useEffect(() => {
+    if (currentUser?.role === 'Super Admin') {
+      fetchAdminData();
+    }
+  }, [currentUser]);
 
   const handleRoleChange = async (userId, newRole) => {
     try {

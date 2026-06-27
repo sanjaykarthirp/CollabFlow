@@ -151,13 +151,6 @@ const Board = () => {
     }
   };
 
-  // Fetch comments when task is clicked/opened
-  useEffect(() => {
-    if (activeTask) {
-      fetchTaskComments(activeTask._id);
-    }
-  }, [activeTask]);
-
   const fetchTaskComments = async (taskId) => {
     try {
       const res = await api.get(`/tasks/${taskId}/comments`);
@@ -166,6 +159,13 @@ const Board = () => {
       console.error(err);
     }
   };
+
+  // Fetch comments when task is clicked/opened (placed after fetchTaskComments declaration)
+  useEffect(() => {
+    if (activeTask) {
+      fetchTaskComments(activeTask._id);
+    }
+  }, [activeTask]);
 
   // Sync task comments in real time
   useEffect(() => {

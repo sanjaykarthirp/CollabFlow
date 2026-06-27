@@ -47,36 +47,8 @@ const Dashboard = () => {
   const [aiLoading, setAiLoading] = useState(false);
   const [selectedProjectForSummary, setSelectedProjectForSummary] = useState('');
 
-  useEffect(() => {
-    if (currentWorkspace) {
-      // Calculate dashboard metrics dynamically from local states
-      const totalProjects = projects.length;
-      const activeMembers = currentWorkspace.members.length;
-      
-      const totalTasks = tasks.length;
-      const completedTasks = tasks.filter(t => t.status === 'Completed').length;
-      const pendingTasks = totalTasks - completedTasks;
-      
-      const today = new Date();
-      const overdueTasks = tasks.filter(t => t.status !== 'Completed' && t.dueDate && new Date(t.dueDate) < today).length;
-      const criticalTasks = tasks.filter(t => t.priority === 'Critical').length;
-
-      setMetrics({
-        totalProjects,
-        activeMembers,
-        totalTasks,
-        completedTasks,
-        pendingTasks,
-        overdueTasks,
-        criticalTasks
-      });
-
-      // Fetch recent logs
-      fetchActivities();
-    }
-  }, [currentWorkspace, projects, tasks]);
-
   const fetchActivities = async () => {
+    if (!currentWorkspace) return;
     try {
       const res = await api.get(`/workspaces/${currentWorkspace._id}/activities`);
       setActivities(res.data);
@@ -84,6 +56,23 @@ const Dashboard = () => {
       console.error(err);
     }
   };
+
+  // Placed after fetchActivities declaration to avoid accessing const before it is declared
+  useEffect(() => {
+    if (currentWorkspace) {
+      const totalProjects = projects.length;
+      const activeMembers = currentWorkspace.members.length;
+      const totalTasks = tasks.length;
+      const completedTasks = tasks.filter(t => t.status === 'Completed').length;
+      const pendingTasks = totalTasks - completedTasks;
+      const today = new Date();
+      const overdueTasks = tasks.filter(t => t.status !== 'Completed' && t.dueDate && new Date(t.dueDate) < today).length;
+      const criticalTasks = tasks.filter(t => t.priority === 'Critical').length;
+
+      setMetrics({ totalProjects, activeMembers, totalTasks, completedTasks, pendingTasks, overdueTasks, criticalTasks });
+      fetchActivities();
+    }
+  }, [currentWorkspace, projects, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const generateAiSummary = async () => {
     if (!selectedProjectForSummary) return;

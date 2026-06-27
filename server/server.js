@@ -23,8 +23,12 @@ const server = http.createServer(app);
 initSocket(server);
 
 // Middleware
+const allowedOrigin = process.env.NODE_ENV === 'production'
+  ? (process.env.FRONTEND_URL || '*')
+  : '*';
+
 app.use(cors({
-  origin: '*', // Allow connections from clients
+  origin: allowedOrigin,
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   credentials: true
 }));

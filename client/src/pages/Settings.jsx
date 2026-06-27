@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -19,19 +19,6 @@ const SettingsView = () => {
   const [wsDesc, setWsDesc] = useState(currentWorkspace?.description || '');
   const [wsLoading, setWsLoading] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      setProfileName(user.name);
-      setProfileEmail(user.email);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (currentWorkspace) {
-      setWsName(currentWorkspace.name);
-      setWsDesc(currentWorkspace.description || '');
-    }
-  }, [currentWorkspace]);
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();

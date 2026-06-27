@@ -25,7 +25,10 @@ const Team = () => {
   const [inviteLoading, setInviteLoading] = useState(false);
 
   // Chat/discussion states
-  const [chatMessages, setChatMessages] = useState([]);
+  const [chatMessages, setChatMessages] = useState([
+    { id: 1, name: 'Sarah Jenkins', role: 'Project Manager', text: "Hey team, let's make sure we log all task deadlines before tomorrow's sync!", time: '10:15 AM' },
+    { id: 2, name: 'Alex Rivera', role: 'Developer', text: 'Auth refresh system is completed and pushed to review column. Moving to the API integrations next.', time: '10:42 AM' }
+  ]);
   const [newMessage, setNewMessage] = useState('');
 
   // Generate workload stats for each member
@@ -77,13 +80,6 @@ const Team = () => {
     }
   };
 
-  // Mock workspace-wide team chat sync
-  useEffect(() => {
-    setChatMessages([
-      { id: 1, name: 'Sarah Jenkins', role: 'Project Manager', text: 'Hey team, let\'s make sure we log all task deadlines before tomorrow\'s sync!', time: '10:15 AM' },
-      { id: 2, name: 'Alex Rivera', role: 'Developer', text: 'Auth refresh system is completed and pushed to review column. Moving to the API integrations next.', time: '10:42 AM' }
-    ]);
-  }, [currentWorkspace]);
 
   // Sync real-time workspace discussions if sockets connected
   useEffect(() => {
