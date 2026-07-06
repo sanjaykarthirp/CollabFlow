@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { Settings, User, Layers, Key, Check } from 'lucide-react';
+import { User, Layers, Check } from 'lucide-react';
 
 const SettingsView = () => {
   const { user, updateProfile } = useAuth();
@@ -18,6 +18,21 @@ const SettingsView = () => {
   const [wsName, setWsName] = useState(currentWorkspace?.name || '');
   const [wsDesc, setWsDesc] = useState(currentWorkspace?.description || '');
   const [wsLoading, setWsLoading] = useState(false);
+
+  // Sync state with loaded context data
+  useEffect(() => {
+    if (user) {
+      setProfileName(user.name || '');
+      setProfileEmail(user.email || '');
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (currentWorkspace) {
+      setWsName(currentWorkspace.name || '');
+      setWsDesc(currentWorkspace.description || '');
+    }
+  }, [currentWorkspace]);
 
 
   const handleUpdateProfile = async (e) => {

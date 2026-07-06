@@ -152,6 +152,17 @@ export const WorkspaceProvider = ({ children }) => {
     }
   };
 
+  const updateWorkspace = async (id, workspaceData) => {
+    try {
+      const res = await api.put(`/workspaces/${id}`, workspaceData);
+      setCurrentWorkspace(res.data);
+      setWorkspaces((prev) => prev.map((w) => (w._id === id ? res.data : w)));
+      return res.data;
+    } catch (err) {
+      throw new Error(err.response?.data?.message || 'Failed to update workspace', { cause: err });
+    }
+  };
+
   const inviteMember = async (email, role) => {
     if (!currentWorkspace) return;
     try {
@@ -297,7 +308,7 @@ export const WorkspaceProvider = ({ children }) => {
 
   const markNotificationRead = async (notifId) => {
     try {
-      const res = await api.put(`/notifications/${notifId}/read`);
+      await api.put(`/notifications/${notifId}/read`);
       setNotifications((prev) =>
         prev.map((n) => (n._id === notifId ? { ...n, read: true } : n))
       );
@@ -328,6 +339,7 @@ export const WorkspaceProvider = ({ children }) => {
         fetchWorkspaces,
         selectWorkspace,
         createWorkspace,
+        updateWorkspace,
         inviteMember,
         removeMember,
         createProject,
